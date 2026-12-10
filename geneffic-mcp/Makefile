@@ -15,7 +15,7 @@ lint: setup
 # The Geneffic plugin bundle to publish from Settings -> Plugins.
 bundle:
 	mkdir -p dist
-	cd plugin && rm -f ../dist/niti-plugin.zip && zip -qr ../dist/niti-plugin.zip geneffic.plugin.json skills
+	cd plugin && python3 -c "import shutil; shutil.make_archive('../dist/niti-plugin', 'zip', '.')"
 
 run: setup
 	uv run python -m niti_mcp
