@@ -20,10 +20,9 @@ from email.message import EmailMessage
 from pathlib import Path
 from typing import Any
 
-from sqlmodel import Field, Session, SQLModel
-
 from niti.tools.outbox import OutboxMessage, OutboxStore
 from niti.tools.outbox_sender import SmtpSender
+from sqlmodel import Field, Session, SQLModel
 
 
 class SendRecord(SQLModel, table=True):

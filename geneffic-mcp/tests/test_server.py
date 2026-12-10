@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import socket
 import threading
 import time
@@ -13,18 +14,15 @@ from typing import Any
 
 import httpx
 import pytest
-
-pytest.importorskip("mcp")
-
 import uvicorn
 from mcp import ClientSession
 from mcp.client.streamable_http import streamablehttp_client
-
-from niti.config import repo_root
-from niti.mcpserver.server import Settings, build_app, default_services
 from niti.tools.outbox import OutboxMessage
 
+from niti_mcp.server import DEFAULT_NITI_HOME, Settings, build_app, default_services
+
 TOKEN = "t" * 40
+NITI_HOME = Path(os.environ.get("NITI_HOME", DEFAULT_NITI_HOME)).resolve()
 
 
 class RecordingSink:
@@ -48,7 +46,8 @@ def served(tmp_path: Path) -> Iterator[tuple[str, RecordingSink]]:
     settings = Settings(
         token=TOKEN,
         data_dir=tmp_path,
-        samples_dir=repo_root() / "data" / "samples",
+        samples_dir=NITI_HOME / "data" / "samples",
+        rules_path=NITI_HOME / "config" / "tax_rules" / "FY2025-26.yaml",
         sink_dir=tmp_path / "sent",
         port=port,
     )

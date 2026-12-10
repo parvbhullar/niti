@@ -1,0 +1,19 @@
+# systemd unit used on agents-server for the GEN-1701 pilot.
+# Copy to /etc/systemd/system/niti-mcp.service and adjust the paths.
+[Unit]
+Description=Niti MCP server (Geneffic harness-plugin pilot)
+After=network.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/services/niti-pilot/geneffic-mcp
+# Holds NITI_MCP_TOKEN, NITI_HOME, NITI_MCP_DATA_DIR, NITI_MCP_SINK_DIR,
+# NITI_MCP_HOST, NITI_MCP_PORT, NITI_MCP_ALLOWED_HOSTS. Mode 600.
+EnvironmentFile=/home/ubuntu/services/niti-pilot.env
+ExecStart=/home/ubuntu/services/niti-pilot/geneffic-mcp/.venv/bin/python -m niti_mcp
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

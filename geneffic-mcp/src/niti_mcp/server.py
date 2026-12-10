@@ -1,6 +1,8 @@
 """Niti's tools over MCP (streamable HTTP), for agents outside the desktop app.
 
-Read-only tools work on the bundled synthetic sample office. ``queue_email``
+A standalone wrapper: it imports the ``niti`` package and reads Niti's sample
+office and tax rules from a Niti checkout (``NITI_HOME``). It changes nothing in
+Niti itself. Read-only tools work on the synthetic sample office. ``queue_email``
 stages a local draft. ``send_email`` is the only irreversible tool: a client
 should gate it behind a person's approval, and it needs an idempotency key so a
 repeated call sends once (see ``sending.py``).
@@ -9,7 +11,7 @@ Every request needs ``Authorization: Bearer <NITI_MCP_TOKEN>``.
 
 Run it with::
 
-    NITI_MCP_TOKEN=... uv run --extra mcp python -m niti.mcpserver
+    NITI_HOME=.niti NITI_MCP_TOKEN=... uv run python -m niti_mcp
 """
 
 from __future__ import annotations
@@ -24,19 +26,21 @@ from typing import Any
 from mcp.server.fastmcp import Context, FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
+from niti.tools.outbox_sender import SmtpSender
+from niti.tools.registry import ToolRegistry
+from niti.tools.wiring import Services, build_default_registry
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from niti.config import repo_root
-from niti.mcpserver.sending import FileSink, OutboxSender, SendRefused
-from niti.tools.outbox_sender import SmtpSender
-from niti.tools.registry import ToolRegistry
-from niti.tools.wiring import Services, build_default_registry
+from niti_mcp.sending import FileSink, OutboxSender, SendRefused
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
 LOCAL_WRITE = ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False)
+# Where scripts/fetch-niti.sh puts the pinned Niti checkout.
+DEFAULT_NITI_HOME = Path(__file__).resolve().parents[2] / ".niti"
+
 IRREVERSIBLE = ToolAnnotations(readOnlyHint=False, destructiveHint=True, openWorldHint=True)
 
 
@@ -46,6 +50,7 @@ class Settings:
     data_dir: Path
     samples_dir: Path
     sink_dir: Path
+    rules_path: Path
     host: str = "127.0.0.1"
     port: int = 8643
     path: str = "/mcp"
@@ -56,13 +61,16 @@ class Settings:
         token = os.environ.get("NITI_MCP_TOKEN", "")
         if len(token) < 32:
             raise SystemExit("NITI_MCP_TOKEN must be set to at least 32 characters")
-        root = repo_root()
-        data_dir = Path(os.environ.get("NITI_MCP_DATA_DIR", root / "data" / "local" / "mcp"))
+        home = Path(os.environ.get("NITI_HOME", DEFAULT_NITI_HOME)).resolve()
+        if not (home / "data" / "samples").is_dir():
+            raise SystemExit(f"NITI_HOME={home} is not a Niti checkout; run scripts/fetch-niti.sh")
+        data_dir = Path(os.environ.get("NITI_MCP_DATA_DIR", home / "data" / "local" / "mcp"))
         hosts = tuple(h for h in os.environ.get("NITI_MCP_ALLOWED_HOSTS", "").split(",") if h)
         return cls(
             token=token,
             data_dir=data_dir,
-            samples_dir=root / "data" / "samples",
+            samples_dir=home / "data" / "samples",
+            rules_path=home / "config" / "tax_rules" / "FY2025-26.yaml",
             sink_dir=Path(os.environ.get("NITI_MCP_SINK_DIR", data_dir / "sent")),
             host=os.environ.get("NITI_MCP_HOST", "127.0.0.1"),
             port=int(os.environ.get("NITI_MCP_PORT", "8643")),
@@ -219,6 +227,7 @@ def default_services(settings: Settings) -> Services:
         excel_out_dir=settings.data_dir / "excel",
         audit_path=settings.data_dir / "audit.jsonl",
         samples_dir=settings.samples_dir,
+        rules_path=settings.rules_path,
     )
 
 
