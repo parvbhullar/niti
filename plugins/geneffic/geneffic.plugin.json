@@ -1,0 +1,40 @@
+{
+  "manifest_version": 1,
+  "key": "tv.unpod.niti",
+  "name": "Niti",
+  "description": "Draft tax work for Indian CA firms on Niti's synthetic sample office: reconcile documents, compute tax, stage and send client emails. Sending is irreversible and needs a person's approval.",
+  "version": "0.1.0",
+  "author": { "name": "Niti (fork for the Geneffic pilot)", "url": "https://github.com/parvbhullar/niti" },
+  "scopes": ["net:workos-test.unpod.tv"],
+  "config": {
+    "niti_credential": {
+      "type": "secret",
+      "label": "Niti MCP token",
+      "description": "Sent as the Authorization header. Enter \"Bearer <NITI_MCP_TOKEN>\".",
+      "required": true
+    }
+  },
+  "contributes": {
+    "hooks": [
+      {
+        "key": "niti",
+        "name": "Niti tools",
+        "description": "Niti's CA tools over MCP: list_clients, reconcile_client, compute_tax, outbox_status and queue_email are local and reversible; send_email sends an email and cannot be undone.",
+        "triggers": ["agent"],
+        "transport": { "type": "mcp", "url": "https://workos-test.unpod.tv/niti-mcp/mcp" },
+        "timeout_ms": 30000,
+        "tool_approvals": {
+          "list_clients": "none",
+          "reconcile_client": "none",
+          "compute_tax": "none",
+          "outbox_status": "none",
+          "queue_email": "none",
+          "send_email": "ask"
+        }
+      }
+    ],
+    "resources": [
+      { "type": "skill", "key": "niti-ca", "entry": "skills/niti-ca/SKILL.md" }
+    ]
+  }
+}
